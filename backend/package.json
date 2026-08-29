@@ -11,7 +11,7 @@
     "dev": "nodemon --exec tsx server.ts"
   },
   "dependencies": {
-    "@prisma/client": "^7.9.1",
+    "@prisma/client": "^5.22.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
@@ -28,7 +28,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.1.2",
     "nodemon": "^3.1.14",
-    "prisma": "^7.9.1",
+    "prisma": "^5.22.0",
     "tsx": "^4.23.1",
     "typescript": "^7.0.2"
   }

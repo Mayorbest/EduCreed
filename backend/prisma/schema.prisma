@@ -1,5 +1,3 @@
-// backend/prisma/schema.prisma
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,21 +5,125 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
+// ------------------------------------------------------
+// ENUMS: Strict categorizations for production data
+// ------------------------------------------------------
 enum Role {
   STUDENT
   PARENT
+  TEACHER
   THERAPIST
+  PRINCIPAL
   ADMIN
+}
+
+enum EducationLevel {
+  PRIMARY
+  SECONDARY
+  O_LEVEL_TUTORIAL // Captures WAEC, JAMB, NECO centers
+  POLYTECHNIC
+  UNIVERSITY
+}
+
+enum VerificationStatus {
+  PENDING   // School uploaded cert, waiting for EduCreed Admin approval
+  VERIFIED  // Fully active
+  REJECTED  // Fraudulent or invalid certificate
+}
+
+// ------------------------------------------------------
+// MODELS
+// ------------------------------------------------------
+
+model School {
+  id                 String             @id @default(uuid())
+  name               String
+  address            String
+  email              String             @unique
+  contactPhone       String
+  
+  // Production Requirements added here:
+  educationLevel     EducationLevel
+  govCertificateUrl  String             // URL to the uploaded AWS/Cloudinary PDF/Image
+  verificationStatus VerificationStatus @default(PENDING)
+  
+  createdAt          DateTime           @default(now())
+  
+  users              User[]
+  classes            Class[]
+}
+
+model Class {
+  id          String   @id @default(uuid())
+  name        String   // e.g., "JSS3 Gold" or "JAMB Biology"
+  capacity    Int      // To track if a class is overpopulated
+  
+  schoolId    String
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  
+  teacherId   String
+  teacher     User     @relation("TeacherClasses", fields: [teacherId], references: [id])
+  
+  students    StudentProfile[] @relation("ClassEnrollment")
+  incidents   BehaviorLog[]
 }
 
 model User {
   id            String   @id @default(uuid())
   email         String   @unique
   passwordHash  String
-  role          Role     @default(STUDENT)
-  isKycVerified Boolean  @default(false)
+  role          Role
+  firstName     String
+  lastName      String
+  
+  schoolId      String
+  school        School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
   createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  
+  studentProfile StudentProfile?
+  classesTaught  Class[]       @relation("TeacherClasses")
+  reportsFiled   BehaviorLog[] @relation("TeacherReports")
+}
+
+model StudentProfile {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Identity & Tracking (Your new requirements)
+  registrationNumber String   @unique // e.g., Admission No. or Matric No. to prevent duplicate names
+  dateOfBirth        DateTime
+  passportPhotoUrl   String   // URL to the uploaded student photo
+  
+  // Support System
+  parentId           String?  
+  therapistId        String?  
+  
+  // AI Metrics
+  riskScore          Float    @default(0.0) 
+  
+  classes            Class[]       @relation("ClassEnrollment")
+  behaviors          BehaviorLog[] @relation("StudentBehaviors")
+}
+
+model BehaviorLog {
+  id          String   @id @default(uuid())
+  
+  studentId   String
+  student     StudentProfile @relation("StudentBehaviors", fields: [studentId], references: [id])
+  
+  reporterId  String
+  reporter    User           @relation("TeacherReports", fields: [reporterId], references: [id])
+  
+  classId     String?        
+  class       Class?         @relation(fields: [classId], references: [id])
+  
+  category    String   
+  description String   
+  flaggedByAI Boolean  @default(false)
+  timestamp   DateTime @default(now())
 }
